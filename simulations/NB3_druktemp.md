@@ -33,8 +33,8 @@ import numpy as np
 import matplotlib.pyplot as plt
 from matplotlib.animation import FuncAnimation
 
-BOX_SIZE_0 = 10                # Hoogte en lengte startvolume
-N = 40                         # Aantal deeltjes
+BOX_SIZE_0 = 10*np.sqrt(10)               # Hoogte en lengte startvolume
+N = 400                         # Aantal deeltjes
 V_0 = 1                        # Startsnelheid van deeltjes
 RADIUS = 0.3                   # Straal van moleculen
 DT = 0.1 * RADIUS / V_0        # Tijdstap om geen botsing te missen
@@ -224,6 +224,15 @@ Schrijf een functie die de temperatuur van het gas in onze simulatie bepaalt:
 def temperature(particles) -> float:
     temp = 0.0 
     ### YOUR CODE HERE ###
+    k = 1.380649e-23
+    f=2   #2d
+    ke=0.0
+    for p in particles:
+        ke+=p.kin_energy
+
+    kin_avg=ke/len(particles)
+    
+    temp= 2*kin_avg/(f*k)
     return temp
 ```
 
@@ -243,17 +252,23 @@ temperatures = np.zeros(100, dtype=float)
 times = np.linspace(1, 100, 100)
 
 create_particles(particles)
+temp=0
 for i in range(100):
     take_time_step(particles)
     # vastleggen van temperatuur per tijdstap
     ### YOUR CODE HERE ###
+    temp=temperature(particles)
+    temperatures[i]=temp
 
 plt.figure()
 plt.xlabel('Time')
 plt.ylabel('Temperature')
 # plotten van tijd tegen temperatuur
 ### YOUR CODE HERE ###
+plt.plot(times, temperatures)
+plt.xlim(0,100)
 plt.show()
+print(temperatures)
 ```
 
 <!-- #region tags=[] -->
@@ -263,6 +278,8 @@ plt.show()
 De assen moeten natuurlijk ook eenheden hebben.
 In een vorige module heb je de vermenigvuldigingsfactoren en eenheden bij de constanten van deze simulatie bepaald.
 - Breid de berekening uit, zodat de eenheden kloppen bij het model dat we probeerden weer te geven.
+
+?
 ```
 <!-- #endregion -->
 
@@ -337,6 +354,9 @@ Maak nu een simulatie waarin je de druk als functie van de tijd toont gedurende 
 
 Je zal zien dat deze grafiek niet een mooie vlakke vorm zal hebben.
 Wat zou je als verklaring hiervoor geven?
+
+deeltjes botsen niet altijd tegen de wanden
+
 ```
 
 
@@ -348,6 +368,11 @@ pressures = np.zeros(100, dtype=float)
 times = np.linspace(1, 100, 100)
 
 ### YOUR CODE HERE ###
+create_particles(particles)
+for i in range(100):
+    take_time_step(particles)
+    pressures[i] = pressure
+    #print(i, pressure)
 
 plt.figure()
 plt.xlabel('Time [step]')
@@ -378,6 +403,11 @@ Zet je initiële waarden weer terug.
 ```python tags=[]
 ### YOUR CODE HERE ###
 
+BOX_SIZE_0 = 10               # Hoogte en lengte startvolume
+N = 40                         # Aantal deeltjes
+V_0 = 1                        # Startsnelheid van deeltjes
+RADIUS = 0.3                   # Straal van moleculen
+DT = 0.1 * RADIUS / V_0        # Tijdstap om geen botsing te missen
 ```
 
 Een goedkoper alternatief bestaat uit het middelen van de druk over de tijd.
@@ -427,6 +457,19 @@ create_particles(particles)
 
 ### YOUR CODE HERE ###
 
+create_particles(particles)
+for i in range(500):
+    take_time_step(particles)
+    pressures[i] = pressure
+    #print(i, pressure)
+
+plt.figure()
+plt.xlabel('Time [step]')
+plt.ylabel('Pressure [a.u.]')
+
+plt.plot(times, pressures, '-r')
+plt.show()
+
 ```
 
 Met de middeling kun je beter zien wat de gemiddelde waarde voor de druk in dit systeem is. Als dit voor jouw simulatie lastig is kan je de factor `alpha` aanpassen in de functie 'handle_walls`, zodat je over een langere periode het gemiddelde neemt. Hou daarbij wel rekening met de eis in [bovenstaande formule](int_norm)
@@ -434,6 +477,8 @@ Met de middeling kun je beter zien wat de gemiddelde waarde voor de druk in dit 
 ```{exercise}
 :label: ex-druktemp-7
 We kunnen de gevonden druk nu wel uitdrukken in SI-eenheden met behulp van de voorfactoren die we voor de constanten hebben gevonden, maar daar komt niet de 10 bar uit van de fietsband die we wilden modelleren. Verklaar waardoor dit komt.
+
+? doordat we we een tijdstap nemen kan het niet perfect  gemodeleerd worden.
 ```
 
 ```{solution} ex-druktemp-7
@@ -446,6 +491,8 @@ We kunnen de gevonden druk nu wel uitdrukken in SI-eenheden met behulp van de vo
 
 De techniek die we hierboven hebben toegepast wordt *exponentieel voortschrijdend gemiddelde* genoemd.
 Leg op basis van de vormen die je ziet en de bijbehorende wiskunde uit dat dit een logische naamgeving is.
+
+Er wordt een gemiddelde genomen van de druk om de nieuwe druk te bepalen
 ```
 
 ```{solution} ex-druktemp-8
@@ -480,6 +527,15 @@ Controleer of je uitkomst overeenkomt met de theorie en verifieer hiermee de cod
 
 ```python
 ### YOUR CODE HERE ###
+A=BOX_SIZE_0**2
+m=1
+
+P_theorie=(m*N/A)*0.5*(V_0)**2
+
+print(P_theorie)
+
+
+#komt ongeveer overeen met het theorie
 ```
 
 In [de formule voor de tweedimensionale druk](2d_pressure) kan je de structuur van de ideale gaswet herkennen. 
@@ -494,6 +550,11 @@ Herleid dezelfde formule af voor het driedimensionale geval. Laat zien welke rel
 ```{solution} ex-druktemp9b
 Geef hier de relatie tussen de constanten...
 ### YOUR CODE HERE ###
+
+$$    \left< P \right> = \frac{mN}{V} \frac{\left< v^2\right>}{3} $$
+
+$$     \frac{3}{2}kT=\frac{1}{2}m\left<v^2\right> $$
+
 ```
 
 
