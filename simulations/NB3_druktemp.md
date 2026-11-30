@@ -33,11 +33,13 @@ import numpy as np
 import matplotlib.pyplot as plt
 from matplotlib.animation import FuncAnimation
 
-BOX_SIZE_0 = 10                # Hoogte en lengte startvolume
-N = 40                         # Aantal deeltjes
-V_0 = 1                        # Startsnelheid van deeltjes
-RADIUS = 0.3                   # Straal van moleculen
-DT = 0.1 * RADIUS / V_0        # Tijdstap om geen botsing te missen
+BOX_SIZE_0 = 10                # Hoogte en lengte startvolume[nm of 1e-9]
+N = 40                         # Aantal deeltjes []
+V_0 = 1                        # Startsnelheid van deeltjes[m*410/s of 4.1e2]
+RADIUS = 0.3                   # Straal van moleculen[nm of 1e-9]
+DT = 0.1 * RADIUS / V_0        # Tijdstap om geen botsing te missen[t = l/v 1e-9/4.1e2=2.44 ps of 2.44e-12]
+#m = 4.8e-26 (voor de simulatie)  ≈ 4.8e-26[kg] = [48 yg]
+#p = m*4.1e2/(1e-9*2.44e-12) - druk [8.06e-3 N/m]
 ```
 
 <!-- #region tags=[] -->
@@ -222,8 +224,14 @@ Schrijf een functie die de temperatuur van het gas in onze simulatie bepaalt:
 
 ```python tags=["NB3_tempfun"]
 def temperature(particles) -> float:
-    temp = 0.0 
+    #temp = 0.0 - niet nodig 
     ### YOUR CODE HERE ###
+    #de constante van Boltzmann
+    k_b = 1.380649e-23 
+    #gemiddeld velocity kwaadraat
+    v_m = np.mean(np.array([p.v[0] for p in particles])**2+np.array([p.v[1] for p in particles])**2) 
+    #waarde maal eenheden e.g. nano
+    temp = ((particles[0].m)*4.8e-26)*(v_m*4.1**2*1e4)/k_b*1/2
     return temp
 ```
 
@@ -247,12 +255,15 @@ for i in range(100):
     take_time_step(particles)
     # vastleggen van temperatuur per tijdstap
     ### YOUR CODE HERE ###
+    temperatures[i] = temperature(particles)
 
 plt.figure()
-plt.xlabel('Time')
-plt.ylabel('Temperature')
+plt.xlabel('Time[s*e-11]')
+plt.ylabel('Temperature[K]')
+#plt.ylim(temperatures[0],temperatures[100])
 # plotten van tijd tegen temperatuur
 ### YOUR CODE HERE ###
+plt.plot(np.arange(100)*DT,temperatures,'-')
 plt.show()
 ```
 
@@ -266,6 +277,7 @@ In een vorige module heb je de vermenigvuldigingsfactoren en eenheden bij de con
 ```
 <!-- #endregion -->
 
+<!-- #region -->
 ## Druk
 
 De druk van een gas is lastiger te berekenen dan de temperatuur.
@@ -287,6 +299,7 @@ Om de druk op de wand te bepalen, moeten we dus de verandering van de impuls van
 In het Nederlands wordt de verandering van impuls ook wel 'stoot' genoemd.
 Onhandig is dat de Engelse term hiervoor 'impulse' is.
 
+
 De wand in ons experiment staat natuurlijk stil, maar ook hier geldt de wet van behoud van impuls (let op: dit is de Nederlandse impuls, die in het Engels 'momentum' heet).
 We kunnen dus kijken naar de verandering van impuls van de moleculen op het moment dat deze botsen met de wand.
 Daarvoor maken we een nieuwe versie van de functie `handle_walls` die voor het afhandelen van deze botsing wordt aangeroepen.
@@ -300,6 +313,7 @@ Let op het gebruik van variabelen en het gebied waarbinnen ze gelden (genaamd 's
 
 Programmeurs proberen het aantal globale variabelen te reduceren tot een minimum. Bij grote programma's wordt het aantal variabelen namelijk snel onoverzichtelijk. We komen hier in een later werkblad op terug. 
 ```
+<!-- #endregion -->
 
 ```python tags=["NB3_init_ex4"]
 impulse_outward = 0.0
@@ -337,6 +351,8 @@ Maak nu een simulatie waarin je de druk als functie van de tijd toont gedurende 
 
 Je zal zien dat deze grafiek niet een mooie vlakke vorm zal hebben.
 Wat zou je als verklaring hiervoor geven?
+
+omdat er niet genoed deeltjes zijn om ongeveer dezelde hoeveelheid botsingen met de wanden te hebben
 ```
 
 
@@ -348,6 +364,19 @@ pressures = np.zeros(100, dtype=float)
 times = np.linspace(1, 100, 100)
 
 ### YOUR CODE HERE ###
+
+def take_time_step(particles):
+    """ zet tijdstap voor een lijst deeltjes en verwerk alle botsingen onderling en met wanden """
+    for p in particles:
+        p.update_position()
+    handle_collisions(particles)
+    handle_walls(particles)  
+
+create_particles(particles)
+for i in range(100):
+    take_time_step(particles)
+    pressures[i]=pressure
+    
 
 plt.figure()
 plt.xlabel('Time [step]')
@@ -377,7 +406,29 @@ Zet je initiële waarden weer terug.
 
 ```python tags=[]
 ### YOUR CODE HERE ###
+N = 400
+BOX_SIZE_0 = 10*np.sqrt(10)  
 
+particles = []
+pressures = np.zeros(100, dtype=float)
+times = np.linspace(1, 100, 100)
+
+create_particles(particles)
+for i in range(100):
+    take_time_step(particles)
+    pressures[i]=pressure
+    
+
+plt.figure()
+plt.xlabel('Time [step]')
+plt.ylabel('Pressure [a.u.]')
+
+plt.plot(times, pressures, '-r')
+
+plt.show()
+
+N=40
+BOX_SIZE_0 = 10  
 ```
 
 Een goedkoper alternatief bestaat uit het middelen van de druk over de tijd.
@@ -403,12 +454,11 @@ Voor grotere waarden voor $\alpha$ geldt dat er weinig demping is.
 ```python
 def handle_walls(particles):
     """ botsing met wanden controleren voor alle deeltjes in lijst en gemiddeld bepaling druk """
-    global pressure, impulse_outward       # om pressure buiten de functie te kunnen gebruiken
+    global pressure, impulse_outward, alpha       # om pressure buiten de functie te kunnen gebruiken
     impulse_outward = 0.0
     for p in particles:
         left_right_collision(p)
         top_down_collision(p)    
-    alpha = 0.1
     pressure = alpha * impulse_outward / (4 * BOX_SIZE_0 * DT) + (1-alpha) * pressure # omtrek volume is oppervlak (2D sim)
 ```
 
@@ -418,6 +468,8 @@ Kopieer nu je code voor de simulatie waarin je de druk als functie van de tijd h
 
 ```python
 particles = []
+N=400
+BOX_SIZE_0 = 10*np.sqrt(10)  
 N_steps = 500 
 pressures = np.zeros(N_steps, dtype=float)
 
@@ -426,7 +478,24 @@ times = np.linspace(1, N_steps, N_steps)
 create_particles(particles)
 
 ### YOUR CODE HERE ###
+alpha=0.05
 
+create_particles(particles)
+for i in range(N_steps):
+    take_time_step(particles)
+    pressures[i]=pressure
+    
+pressures = pressures *8.06e-3
+plt.figure()
+plt.xlabel('Time [step]')
+plt.ylabel('Pressure [N/m]')
+
+plt.plot(times, pressures, '-r')
+
+plt.show()
+
+N=40
+BOX_SIZE_0 = 10  
 ```
 
 Met de middeling kun je beter zien wat de gemiddelde waarde voor de druk in dit systeem is. Als dit voor jouw simulatie lastig is kan je de factor `alpha` aanpassen in de functie 'handle_walls`, zodat je over een langere periode het gemiddelde neemt. Hou daarbij wel rekening met de eis in [bovenstaande formule](int_norm)
@@ -438,6 +507,7 @@ We kunnen de gevonden druk nu wel uitdrukken in SI-eenheden met behulp van de vo
 
 ```{solution} ex-druktemp-7
 ### YOUR CODE HERE ###
+dat komt door de druk in twee dimensies, namelijk N/m en dus de waarde is één factor van nanometer te klein ($10^{9}$)
 ```
 
 
@@ -450,6 +520,7 @@ Leg op basis van de vormen die je ziet en de bijbehorende wiskunde uit dat dit e
 
 ```{solution} ex-druktemp-8
 ### YOUR CODE HERE ###
+want $(1-\alpha)$ krijgt een macht van de nummer van de term dus het is exponentieel. En de invloed van de term blijft in de meting dus voortschrijdend. Ten slotte factor $(1-\alpha)$ en $\alpha$ geven 1 dus die is gemiddeld
 ```
 
 
@@ -480,6 +551,23 @@ Controleer of je uitkomst overeenkomt met de theorie en verifieer hiermee de cod
 
 ```python
 ### YOUR CODE HERE ###
+particles=[]
+pressures = np.zeros(N_steps, dtype=float)
+velocities = np.zeros(N_steps, dtype=float)
+create_particles(particles)
+for i in range(N_steps):
+    take_time_step(particles)
+    pressures[i]=pressure
+    velocities[i] = np.mean(np.array([p.v[0] for p in particles])**2+np.array([p.v[1] for p in particles])**2)
+v_pressures = (velocities*4.1e2**2)*4.8e-26*N/(2*10e-9**2)
+pressures = pressures *8.06e-3
+plt.figure()
+plt.xlabel('Time [step]')
+plt.ylabel('Pressure [N/m]')
+plt.plot(times,v_pressures,'b-')
+plt.plot(times, pressures, '-r')
+plt.show()
+print((1-np.mean(v_pressures)/np.mean(pressures))*100,'% verschil tussen druk door snelheid deeltjes en impuls die komt door wijking van benadering van deeltjes als punten in ideale gas theorie')
 ```
 
 In [de formule voor de tweedimensionale druk](2d_pressure) kan je de structuur van de ideale gaswet herkennen. 
@@ -494,6 +582,24 @@ Herleid dezelfde formule af voor het driedimensionale geval. Laat zien welke rel
 ```{solution} ex-druktemp9b
 Geef hier de relatie tussen de constanten...
 ### YOUR CODE HERE ###
+In de microscopische formule moet l door A vervangd worden:
+
+$$
+    \left< P \right> = \sum_{i=1}^N \frac{2m_iv_{x,i}}{A\Delta t} = \sum_{i=1}^{N} \frac{2mv_{x,i}}{A (2l/v_{x,i})} = \frac{m}{A\times{l}} \sum_{i=1}^{N} v_{x,i}^2 = \frac{mN}{V} \left< v_x^2\right>
+$$
+$\left< v_x^2 \right> = \left< v_y^2 \right> = \left< v_z^2 \right> $, zodat in drie dimensies geldt dat $\left< v_x^2 \right> = \frac{1}{3} \left< v^2 \right>$ Dus:
+$$
+P = \frac{mN}{3V} \left< v^2\right>
+$$
+De macroscopische formule is:
+$$
+PV = Nk_{B}T
+$$
+invulling druk in de macroscopische formule geeft:  $m\left< v^2 \right> = k_{B}T$ of 
+$$
+\frac{1}{2}mv^2 = \frac{3}{2}k_{B}T
+$$
+
 ```
 
 
@@ -519,13 +625,107 @@ Je ziet dat de druk een statistisch bepaalde grootheid is die met de tijd variee
 ```
 
 ```python
-### YOUR CODE HERE ###
+#hier is verdeling twee standaartafwijking 
+N=40
+Ns=np.zeros(4)
+Ns[0]=N
+BOX_SIZE_0 = 10
+N_steps = 4000
+particles=[]
+pressures = np.zeros(N_steps, dtype=float)
+create_particles(particles)
+for i in range(N_steps):
+    take_time_step(particles)
+    pressures[i]=pressure
+pressures = pressures *8.06e-3
+plt.figure()
+plt.xlabel('druk [N/m]')
+plt.ylabel('aantal keren')
+#plt.plot(times,v_pressures,'b-')
+#plt.plot(times, pressures, '-r')
+plt.hist(pressures[50:],bins=50)
+plt.show()
+press = np.zeros(4)
+press[0] = np.std(pressures[50:],ddof=1)*2
+print('De verdeling is:',press[0])
+
+
 ```
 
 ```python
+N=80
+Ns[1]=N
+BOX_SIZE_0 = 10*np.sqrt(2)  
+N_steps = 4000
+particles=[]
+pressures = np.zeros(N_steps, dtype=float)
+create_particles(particles)
+for i in range(N_steps):
+    take_time_step(particles)
+    pressures[i]=pressure
+pressures = pressures *8.06e-3
+plt.figure()
+plt.xlabel('druk [N/m]')
+plt.ylabel('aantal keren')
+#plt.plot(times,v_pressures,'b-')
+#plt.plot(times, pressures, '-r')
+plt.hist(pressures[50:],bins=50)
+plt.show()
+press[1] = np.std(pressures[50:],ddof=1)*2
+print('Standart afwijking is:',press[1])
+```
 
+```python
+N=160
+Ns[2]=N
+BOX_SIZE_0 = 10*np.sqrt(4)  
+N_steps = 4000
+particles=[]
+pressures = np.zeros(N_steps, dtype=float)
+create_particles(particles)
+for i in range(N_steps):
+    take_time_step(particles)
+    pressures[i]=pressure
+pressures = pressures *8.06e-3
+plt.figure()
+plt.xlabel('druk [N/m]')
+plt.ylabel('aantal keren')
+#plt.plot(times,v_pressures,'b-')
+#plt.plot(times, pressures, '-r')
+plt.hist(pressures[50:],bins=50)
+plt.show()
+press[2] = np.std(pressures[50:],ddof=1)*2
+print('Standart afwijking is:',press[2])
+```
 
+```python
+N=320
+Ns[3]=N
+BOX_SIZE_0 = 10*np.sqrt(8)  
+N_steps = 4000
+particles=[]
+pressures = np.zeros(N_steps, dtype=float)
+create_particles(particles)
+for i in range(N_steps):
+    take_time_step(particles)
+    pressures[i]=pressure
+pressures = pressures *8.06e-3
+plt.figure()
+plt.xlabel('druk [N/m]')
+plt.ylabel('aantal keren')
+#plt.plot(times,v_pressures,'b-')
+#plt.plot(times, pressures, '-r')
+plt.hist(pressures[50:],bins=50)
+plt.show()
+press[3] = np.std(pressures[50:],ddof=1)*2
+print('Standart afwijking is:',np.std(pressures[50:],ddof=1)*2)
+```
 
+```python
+#Histogram representeert een bel curve dus de relatie tussen standaart afwijking en aantal deeltjes is sqrt
+c = press[0]*np.sqrt(N)/np.mean(pressures)
+error = c*np.mean(pressures)/np.sqrt(1e23)
+print('uitgeschald afwijking is:',error)
 ```
 
 ```python
