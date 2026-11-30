@@ -123,7 +123,7 @@ BOX_SIZE_0 = 10                # Hoogte en lengte startvolume[nm]
 N = 40                         # Aantal deeltjes []
 V_0 = 1                        # Startsnelheid van deeltjes[m*100/s]
 RADIUS = 0.3                   # Straal van moleculen[nm]
-DT = 0.1 * RADIUS / V_0        # Tijdstap om geen botsing te missen[ns*10^-2]
+DT = 0.1 * RADIUS / V_0        # Tijdstap om geen botsing te missen[t = l/v 1e-9/4.1e2=2.44 ps of 2.44e-12]
 # m = 4.8e-26 (voor de simulatie)  ≈ 1e-26[Kg] = [10 yg]
 ```
 
