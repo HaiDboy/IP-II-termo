@@ -161,11 +161,18 @@ Maak een alternatieve vorm van de functie `create_particles` die alle deeltjes e
 
 ```python tags=["NB4_uniform_particles"]
 # jouw antwoord
-
 def create_uniform_particles(particles):
-    """ Leegmaken en opnieuw aanmaken van deeltjes met uniforme snelheid in lijst """
+    """Maak deeltjes met een uniforme verticale beginsnelheid."""
     particles.clear()
-    ### YOUR CODE HERE ###
+
+    for i in range(N):
+        vx = 0.0
+        vy = np.random.choice([-V_0, V_0])
+
+        pos = np.random.uniform(-BOX_SIZE_0/2 + RADIUS,BOX_SIZE_0/2 - RADIUS,2)
+
+        particles.append(ParticleClass(m=1.0, v=[vx, vy], r=pos, R=RADIUS))
+
 ```
 
 
@@ -176,11 +183,42 @@ Creëer `N` deeltjes met deze functie en plot hiervan de kinetische energie in d
 
 ```python tags=["NB4_numsteps"]
 # Jouw antwoord
+def calculate_num_steps():
+    return int(np.ceil(2 * BOX_SIZE_0 / (V_0 * DT)))
 
-#def calculate_num_steps():
-#    return ...
 
-### YOUR CODE HERE ###
+particles = []
+create_uniform_particles(particles)
+
+num_steps = calculate_num_steps()
+
+times = []
+energy_x = []
+energy_y = []
+
+for i in range(num_steps):
+
+    take_time_step(particles)
+
+    times.append((i + 1) * DT)
+
+    Ex = sum(0.5 * p.m * p.v[0]**2 for p in particles)
+    Ey = sum(0.5 * p.m * p.v[1]**2 for p in particles)
+
+    energy_x.append(Ex)
+    energy_y.append(Ey)
+
+
+plt.figure(figsize=(10, 5))
+
+plt.plot(times, energy_x, label='Kinetische energie x')
+plt.plot(times, energy_y, label='Kinetische energie y')
+
+plt.xlabel('Tijd')
+plt.ylabel('Kinetische energie')
+plt.legend()
+plt.grid()
+plt.show()
 ```
 
 <!-- #region tags=[] -->
@@ -349,7 +387,6 @@ Maak een fit van het histogram dat je hierboven hebt gemaakt en haal hieruit de 
 
 ```python tags=["NB4_maxwell2d"]
 # Jouw antwoord
-
 particles = []
 num_bins = 20
 tot_counts = np.zeros(num_bins, dtype=float)
@@ -370,7 +407,35 @@ for i in range(5000):
 norm_counts = tot_counts / 20
 
 def maxwell2d(v,a):
-### YOUR CODE HERE ###
+    return 2 * a * v * np.exp(-a * v**2)
+
+
+# Centrale waarden van de bins berekenen
+bin_centers = (bins[:-1] + bins[1:]) / 2
+
+# Fit uitvoeren
+popt, pcov = curve_fit(maxwell2d, bin_centers, norm_counts, p0=[1 / V_0**2], bounds=(0, np.inf))
+
+a_fit = popt[0]
+
+# Temperatuur berekenen
+m = 1.0
+k_B = 1.0
+
+T = m / (2 * k_B * a_fit)
+
+print("De gevonden temperatuur is:", T)
+
+# Histogram en fit plotten
+v_fit = np.linspace(0, 3*V_0, 300)
+plt.figure(figsize=(8, 5))
+plt.stairs(norm_counts, bins, fill=True, label='Simulatie')
+plt.plot(v_fit, maxwell2d(v_fit, a_fit), 'r-', label='Maxwell-Boltzmann fit')
+plt.xlabel('Speed')
+plt.ylabel('Probability density')
+plt.legend()
+plt.grid()
+plt.show()
 ```
 
 ```{exercise}
@@ -390,5 +455,121 @@ We kunnen deze opdracht makkelijk uitbreiden door de deeltjes van verschillende 
 ```
 
 ```python tags=["NB4_excellent"]
+def create_two_mass_particles(particles):
 
+    particles.clear()
+
+    for i in range(N):
+
+        if i < N // 2:
+            mass = 4.0
+        else:
+            mass = 1.0
+
+        vx = np.random.uniform(-V_0, V_0)
+        vy = np.random.choice([-1, 1]) * np.sqrt(V_0**2 - vx**2)
+        pos = np.random.uniform(-BOX_SIZE_0/2 + RADIUS, BOX_SIZE_0/2 - RADIUS, 2)
+        particles.append(ParticleClass(m=mass, v=[vx, vy], r=pos, R=RADIUS))
+
+```
+
+```python
+#simulatie uitvoeren en verzamelen
+particles = []
+
+create_two_mass_particles(particles)
+
+for i in range(5000):
+    take_time_step(particles)
+
+# Snelheden opsplitsen per massa
+speeds_light = []
+speeds_heavy = []
+
+for p in particles:
+
+    speed = np.linalg.norm(p.v)
+
+    if p.m == 1.0:
+        speeds_light.append(speed)
+
+    else:
+        speeds_heavy.append(speed)
+
+
+# Histogrammen in twee kleuren
+plt.figure(figsize=(8, 5))
+
+plt.hist(speeds_light,bins=20, density=True, alpha=0.5, label='Massa 1')
+
+plt.hist(speeds_heavy,bins=20,density=True,alpha=0.5,label='Massa 4')
+
+plt.xlabel('Speed')
+plt.ylabel('Probability density')
+plt.legend()
+plt.grid()
+plt.show()
+
+```
+
+```python
+#De juiste grootheid
+
+scaled_light = [np.sqrt(1.0) * v for v in speeds_light]
+
+scaled_heavy = [np.sqrt(4.0) * v for v in speeds_heavy]
+
+bins_scaled = np.linspace(0, 6*V_0, 21)
+
+plt.figure(figsize=(8, 5))
+
+plt.hist(scaled_light,bins=bins_scaled,density=True,histtype='step', linewidth=2,label='Massa 1')
+
+plt.hist(scaled_heavy,bins=bins_scaled,density=True,histtype='step',linewidth=2,label='Massa 4')
+plt.xlabel('√m × Speed')
+plt.ylabel('Probability density')
+plt.legend()
+plt.grid()
+plt.show()
+
+```
+
+```python
+#Als extra uitbreiding bekijken we of de gemiddelde kinetische energie van beide groepen uiteindelijk gelijk wordt.
+particles = []
+
+create_two_mass_particles(particles)
+
+energy_light = []
+energy_heavy = []
+time_values = []
+
+for i in range(5000):
+
+    take_time_step(particles)
+
+    if i % 50 == 0:
+
+        light = [p for p in particles if p.m == 1.0]
+        heavy = [p for p in particles if p.m == 4.0]
+
+        E_light = np.mean([p.kin_energy for p in light])
+        E_heavy = np.mean([p.kin_energy for p in heavy])
+
+        energy_light.append(E_light)
+        energy_heavy.append(E_heavy)
+
+        time_values.append(i * DT)
+
+
+plt.figure(figsize=(8, 5))
+
+plt.plot(time_values, energy_light, label='Massa 1')
+plt.plot(time_values, energy_heavy, label='Massa 4')
+
+plt.xlabel('Tijd')
+plt.ylabel('Gemiddelde kinetische energie')
+plt.legend()
+plt.grid()
+plt.show()
 ```
