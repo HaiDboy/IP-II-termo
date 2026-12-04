@@ -166,6 +166,11 @@ def create_uniform_particles(particles):
     """ Leegmaken en opnieuw aanmaken van deeltjes met uniforme snelheid in lijst """
     particles.clear()
     ### YOUR CODE HERE ###
+    for i in range(N):
+        vx = 0
+        vy = np.random.choice([-1, 1]) * V_0   
+        pos = np.random.uniform(-BOX_SIZE_0/2 + RADIUS, BOX_SIZE_0/2 - RADIUS, 2)
+        particles.append(ParticleClass(m=1.0, v=[vx, vy], r=pos, R=RADIUS))
 ```
 
 
@@ -176,11 +181,49 @@ Creëer `N` deeltjes met deze functie en plot hiervan de kinetische energie in d
 
 ```python tags=["NB4_numsteps"]
 # Jouw antwoord
-
-#def calculate_num_steps():
-#    return ...
+def calculate_num_steps():
+   return int((BOX_SIZE_0/DT)*2)
 
 ### YOUR CODE HERE ###
+
+def k(particles, direction):
+    energy=0
+    for p in particles:
+        energy+=0.5 * p.m * p.v[direction]**2
+    return energy
+
+particles = []
+kx=[]
+ky=[]
+k_tot=[]
+create_uniform_particles(particles)
+k_x=0
+k_y=0
+
+
+for i in range(calculate_num_steps()):
+    k_x=0
+    k_y=0
+    take_time_step(particles)
+    k_x = k(particles, 0)
+    k_y = k(particles, 1)
+    kx.append(k_x)
+    ky.append(k_y)
+
+    
+k_tot = np.array(kx) + np.array(ky)
+
+plt.figure()
+plt.plot(kx, label='Kinetisch energie x-as')
+plt.plot(ky, label='Kinetisch energy y-as')
+plt.plot(k_tot, label='Totaal kinetisch energie')
+plt.xlabel('Tijd (tijdstap)')
+plt.ylabel('Energy (J)')
+plt.legend()
+plt.grid()
+plt.show()
+
+
 ```
 
 <!-- #region tags=[] -->
@@ -199,7 +242,7 @@ Om de snelheidsverdeling van de deeltjes te bepalen kan je gebruik maken van de 
 particles = []
 
 create_uniform_particles(particles)
-for i in range(num_steps):
+for i in range(calculate_num_steps()):
     take_time_step(particles)
 
 speeds = [np.linalg.norm(p.v) for p in particles]
@@ -242,6 +285,7 @@ for i in range(5000):
 norm_counts = tot_counts / 20
 plt.stairs(norm_counts, bins, fill='True')
 plt.show()
+
 ```
 
 ```{note} stairs vs histogram
@@ -350,6 +394,7 @@ Maak een fit van het histogram dat je hierboven hebt gemaakt en haal hieruit de 
 ```python tags=["NB4_maxwell2d"]
 # Jouw antwoord
 
+
 particles = []
 num_bins = 20
 tot_counts = np.zeros(num_bins, dtype=float)
@@ -369,8 +414,48 @@ for i in range(5000):
 
 norm_counts = tot_counts / 20
 
-def maxwell2d(v,a):
-### YOUR CODE HERE ###
+
+
+
+def maxwell2d(speeds, T):
+    K_B    = 1.380649e-23
+    M_UNIT = 4.8e-26     # kg per simulatie-massa-eenheid  (zelfde als in temperature())
+    V_UNIT = 4.1e2       # m/s per simulatie-snelheids-eenheid ((zelfde als in temperature())
+    
+    m = particles[0].m * M_UNIT
+    v = speeds * V_UNIT
+    f_phys = (m * v / (K_B * T)) * np.exp(-m * v**2 / (2 * K_B * T))
+    return f_phys * V_UNIT      # terug naar dichtheid per simulatie-snelheid, zodat hij bij het histogram past
+
+
+bin_width = bins[1] - bins[0]
+bin_centers = bins[:-1] + bin_width/2
+
+popt, pcov = curve_fit(maxwell2d,bin_centers,norm_counts,p0=[300])
+
+T_fit = popt[0]
+
+print("Gefitte temperatuur:", T_fit)
+speed_test=np.linspace(min(speeds),max(speeds),1000)
+
+plt.hist(speeds, bins=num_bins, density='True', range=[0,3*V_0])
+plt.plot(speed_test,maxwell2d(speed_test,*popt),"k:")
+plt.show()
+
+
+def temperature(particles) -> float:
+    #temp = 0.0 - niet nodig 
+    ### YOUR CODE HERE ###
+    #de constante van Boltzmann
+    k_b = 1.380649e-23 
+    #gemiddeld velocity kwaadraat
+    v_m = np.mean(np.array([p.v[0] for p in particles])**2+np.array([p.v[1] for p in particles])**2) 
+    #waarde maal eenheden e.g. nano
+    temp = ((particles[0].m)*4.8e-26)*(v_m*4.1**2*1e4)/k_b*1/2
+    return temp
+
+print(f"temperatuur volgens functie:{temperature(particles)}")
+print("Dus het komt overeen met de verwachting")
 ```
 
 ```{exercise}
@@ -390,5 +475,122 @@ We kunnen deze opdracht makkelijk uitbreiden door de deeltjes van verschillende 
 ```
 
 ```python tags=["NB4_excellent"]
+N=80
+def create_mixed_particles(particles):
+    #helft van de deeltjes heeft massa M, de andere helft 4M
+    M = 1.0
+    particles.clear()
+    for i in range(int(N/2)):
+        vx1 = 0
+        vy1 = np.random.choice([-1, 1]) * V_0   
+        pos1 = np.random.uniform(-BOX_SIZE_0/2 + RADIUS, BOX_SIZE_0/2 - RADIUS, 2)
+        particles.append(ParticleClass(m=M, v=[vx1, vy1], r=pos1, R=RADIUS))
+
+        vx2 = 0
+        vy2 = np.random.choice([-1, 1]) * V_0   
+        pos2 = np.random.uniform(-BOX_SIZE_0/2 + RADIUS, BOX_SIZE_0/2 - RADIUS, 2)
+        particles.append(ParticleClass(m=4*M, v=[vx2, vy2], r=pos2, R=RADIUS))
+```
+
+```python
+
+
+particles = []
+num_bins = 20
+tot_counts_1 = np.zeros(num_bins, dtype=float)    #licht
+tot_counts_2 = np.zeros(num_bins, dtype=float)    #zwaar
+n=0
+plt.figure()
+plt.xlabel('Speed')
+plt.ylabel('Count')
+
+create_mixed_particles(particles)
+
+for i in range(5000):
+    take_time_step(particles)
+    if i >= 1000 and i % 250 == 0:                
+        speeds_1 = [np.linalg.norm(p.v) for p in particles if p.m == particles[0].m]
+        speeds_2 = [np.linalg.norm(p.v) for p in particles if p.m == particles[1].m]
+        c1, bins = np.histogram(speeds_1, bins=num_bins, density=True, range=[0, 4*V_0])
+        c2, _    = np.histogram(speeds_2, bins=num_bins, density=True, range=[0, 4*V_0])
+        tot_counts_1 += c1
+        tot_counts_2 += c2
+        n+=1
+
+norm_counts_1 = tot_counts_1 / n             
+norm_counts_2 = tot_counts_2 / n
+norm_counts_tot = 0.5 * (norm_counts_1 + norm_counts_2)
+
+
+
+
+
+
+
+def maxwell2d_1(speeds, T):
+    K_B    = 1.380649e-23
+    M_UNIT = 4.8e-26     # kg per simulatie-massa-eenheid  (zelfde als in temperature())
+    V_UNIT = 4.1e2       # m/s per simulatie-snelheids-eenheid ((zelfde als in temperature())
+    
+    m_1 = particles[0].m * M_UNIT
+    v = speeds * V_UNIT
+    f_phys_1 = (m_1 * v / (K_B * T)) * np.exp(-m_1 * v**2 / (2 * K_B * T))
+    return f_phys_1 * V_UNIT      # terug naar dichtheid per simulatie-snelheid, zodat hij bij het histogram past
+
+
+def maxwell2d_2(speeds, T):
+    K_B    = 1.380649e-23
+    M_UNIT = 4.8e-26     # kg per simulatie-massa-eenheid  (zelfde als in temperature())
+    V_UNIT = 4.1e2       # m/s per simulatie-snelheids-eenheid ((zelfde als in temperature())
+    
+    m_2 = particles[1].m * M_UNIT
+    v = speeds * V_UNIT
+    f_phys_2 = (m_2 * v / (K_B * T)) * np.exp(-m_2 * v**2 / (2 * K_B * T))
+    return f_phys_2 * V_UNIT      # terug naar dichtheid per simulatie-snelheid, zodat hij bij het histogram past
+
+
+def maxwell2d_tot(speeds, T):
+    return 0.5 * maxwell2d_1(speeds, T) + 0.5 * maxwell2d_2(speeds, T)
+
+
+
+
+bin_width = bins[1] - bins[0]
+bin_centers = bins[:-1] + bin_width/2
+
+popt_1, pcov_1 = curve_fit(maxwell2d_1,bin_centers,norm_counts_1,p0=[700])
+
+popt_2, pcov_2 = curve_fit(maxwell2d_2,bin_centers,norm_counts_2,p0=[700])
+
+popt_tot, pcov_tot = curve_fit(maxwell2d_tot, bin_centers, norm_counts_tot, p0=[700])
+
+
+print("Gefitte temperaturen:" )
+print(f"zwaar={popt_2[0]}")
+print(f"licht={popt_1[0]}")
+print(f"van beide samen={popt_tot[0]}")
+speed_test=np.linspace(0,4,1000)
+
+plt.stairs(norm_counts_1, bins, fill=True, alpha=0.5, color='tab:blue', label='licht')
+plt.stairs(norm_counts_2, bins, fill=True, alpha=0.5, color='tab:red',  label='zwaar')
+plt.stairs(norm_counts_tot, bins, fill=True, alpha=0.5, color='tab:gray', label='alle deeltjes')
+plt.plot(speed_test,maxwell2d_1(speed_test,*popt_1),"b:",label='fit licht')
+plt.plot(speed_test,maxwell2d_2(speed_test,*popt_2),"r:",label='fit zwaar')
+plt.plot(speed_test, maxwell2d_tot(speed_test, *popt_tot), 'k:', label='fit totaal')
+plt.legend()
+plt.show()
+
+
+def temperature(particles) -> float:
+    k_b = 1.380649e-23
+    M_UNIT = 4.8e-26                  # kg per simulatie-massa-eenheid
+    V_UNIT2 = 4.1**2 * 1e4            # (m/s)^2 per simulatie-snelheid^2
+
+    E_mean = np.mean([p.kin_energy for p in particles])  
+    temp= E_mean * M_UNIT * V_UNIT2 / k_b
+    return temp
+
+print(f"temperatuur volgens functie:{temperature(particles)}")
+
 
 ```
